@@ -44,7 +44,7 @@
 // the stage, and runs a watchdog — if the 3D globe has not booted
 // shortly after load, the 2D flat-map fallback (defined after the
 // main script) is started instead, so the game is always usable.
-window.__globeBuild='v70';
+window.__globeBuild='v71';
 window.__globeBooted=false;window.__globeFallbackActive=false;window.__globeBootStage='libs';window.__globeErrors=[];
 // PWA STANDALONE DETECTION (v69) — yes, an installed home-screen
 // app CAN be detected, two ways, and this page uses both:
@@ -56,15 +56,18 @@ window.__globeBooted=false;window.__globeFallbackActive=false;window.__globeBoot
 //      query alone was unreliable there on older iOS).
 // Either signal adds the .pwa class to <html> before first
 // paint; window.__globePwa says which world the page is in, so
-// standalone can take its own code paths. Its first job (v70):
-// in standalone the top banner (.topbar + .topbar-bg) is simply
-// hidden — iOS 26 blurs a ~107pt Liquid Glass band across the
-// top of standalone web apps and offers no opt-out, so the
-// banner never sits in the band at all. The remaining
-// top-anchored UI (feedback toast, context-lost banner, Street
-// View card / close / compass) still shifts below the band via
-// --topshift in the stylesheet. Browser tabs are untouched:
-// the banner shows exactly as before there.
+// standalone can take its own code paths. Its first job (v70,
+// corrected v71): iOS 26 blurs a ~107pt Liquid Glass band
+// across the top of standalone web apps and offers no opt-out,
+// so top-anchored UI shifts below the band via --topshift in
+// the stylesheet. v70 hid the top banner (.topbar +
+// .topbar-bg) in standalone altogether — which also hid the
+// Find It / Treasure Hunt question, making those modes
+// unplayable as an installed app. Since v71 the banner is
+// mode-driven instead (see __globeSetTopbarForMode below):
+// shown — below the band, via --topshift — only in the modes
+// that need it (Find It, Treasure Hunt), and hidden in Explore
+// in standalone and browser tabs alike.
 window.__globePwa=false;
 try{
   var _mq=window.matchMedia('(display-mode: standalone)'),_fmq=window.matchMedia('(display-mode: fullscreen)');
@@ -75,6 +78,24 @@ try{
   if(_mq){if(_mq.addEventListener)_mq.addEventListener('change',_onMode);else if(_mq.addListener)_mq.addListener(_onMode);}
   if(_fmq){if(_fmq.addEventListener)_fmq.addEventListener('change',_onMode);else if(_fmq.addListener)_fmq.addListener(_onMode);}
 }catch(_){}
+// TOP MESSAGE BAR VISIBILITY (v71) — the single funnel both
+// setMode() implementations (3D globe and 2D fallback) call.
+// The bar carries the question (and, in Treasure Hunt, the
+// progress dots), so it shows only in Find It and Treasure
+// Hunt; Explore needs no message, so the bar and its masked
+// backdrop stay hidden there — the globe fills the top of the
+// screen. Default (no .needs-topbar class, the state at first
+// paint) is hidden, matching the starting Explore mode, so
+// there is no flash of "Explore the Earth" before JS runs.
+// Showing it again after display:none re-runs the title
+// re-raster, so iOS Safari repaints the question glyphs sharp
+// instead of reviving a stale cached raster.
+window.__globeSetTopbarForMode=function(m){
+  var needs=(m==='find'||m==='treasure');
+  var was=document.documentElement.classList.contains('needs-topbar');
+  document.documentElement.classList.toggle('needs-topbar',needs);
+  if(needs&&!was&&window.__globeRerasterTitle)window.__globeRerasterTitle();
+};
 window.addEventListener('error',function(e){try{window.__globeErrors.push(String((e&&e.message)||e));}catch(_){}});
 window.__globeHideBootOverlay=function(){var o=document.getElementById('bootOverlay');if(o){o.classList.add('hide');setTimeout(function(){if(o.parentNode)o.parentNode.removeChild(o);if(window.__globeRerasterTitle)window.__globeRerasterTitle();},450);}};
 // TITLE RE-RASTER (v61, hardened v62): iOS Safari rasterises the
@@ -120,15 +141,14 @@ window.__globeWatchdog=setTimeout(function(){
   --accent:#0f766e; --accent2:#d97706; --gold:#f59e0b; --good:#15803d; --bad:#dc2626;
   --chip:#eef4ee; --shadow:0 10px 30px rgba(20,40,25,.14);
   --hud:#0f1f2e; --hud-rgb:15,31,46;
-  /* PWA TOP SHIFT (v69, banner hidden v70) — 0 in a browser
-     tab. In standalone (installed home-screen app) it becomes
-     the depth of the iOS 26 Liquid Glass blur band, and the
-     remaining top-anchored elements (feedback toast, the
+  /* PWA TOP SHIFT (v69; banner mode-driven since v71) — 0 in
+     a browser tab. In standalone (installed home-screen app)
+     it becomes the depth of the iOS 26 Liquid Glass blur band,
+     and every top-anchored element (the top message bar when
+     a question mode shows it, feedback toast, the
      context-lost banner, Street View's card / close / compass)
-     add it to their top offset, so no text or control ever
-     sits inside the band. The top banner itself is not shifted
-     — since v70 it is simply hidden in standalone (see the
-     display-mode / html.pwa rules below). The band is a gradient measured at ~107pt
+     adds it to its top offset, so no text or control ever
+     sits inside the band. The band is a gradient measured at ~107pt
      deep on a 16 Pro Max — roughly 45pt past the safe-area
      inset — so the shift is the safe-area inset + 64px with a
      118px floor: on that phone 59 + 64 = 123px, on notch
@@ -160,14 +180,16 @@ html{overscroll-behavior:none}
   :root{--topshift:max(118px, calc(env(safe-area-inset-top, 0px) + 64px))}
   body{overscroll-behavior:none}
   .app{height:100dvh}
-  /* PWA: hide the top banner entirely (v70) — both the title
-     bar and its masked backdrop. The globe fills the top of
-     the screen; the glass band can blur globe imagery
-     harmlessly, with no text or controls inside it. */
-  .topbar,.topbar-bg{display:none !important}
+  /* The top message bar is NOT hidden here (v70 hid it, which
+     hid the Find It / Treasure Hunt question too). Since v71
+     its visibility is mode-driven — see the .needs-topbar
+     rules by .topbar below — and when a question mode shows
+     it, its top:var(--topshift) puts it below the glass band,
+     so the question is never blurred. In Explore it is hidden
+     and the globe fills the top of the screen, where the band
+     can blur globe imagery harmlessly. */
 }
 html.pwa{--topshift:max(118px, calc(env(safe-area-inset-top, 0px) + 64px))}
-html.pwa .topbar,html.pwa .topbar-bg{display:none !important}
 body{margin:0;font-family:ui-rounded, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;background:var(--hud);color:var(--ink);overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 button{font:inherit;cursor:pointer}
 .app{height:100dvh;display:flex;flex-direction:column;position:relative}
@@ -235,6 +257,16 @@ button{font:inherit;cursor:pointer}
    re-runs on later beats after boot (see __globeRerasterTitle). */
 .topbar{position:absolute;top:var(--topshift);left:0;right:0;z-index:5;color:#fff;padding:0 16px 16px;pointer-events:none;isolation:isolate}
 .topbar-bg{position:absolute;top:var(--topshift);left:0;right:0;height:40px;z-index:4;background:rgb(var(--hud-rgb));pointer-events:none;-webkit-mask-image:radial-gradient(ellipse 125% 212% at 50% 260%, transparent 85.4%, #000 100%);mask-image:radial-gradient(ellipse 125% 212% at 50% 260%, transparent 85.4%, #000 100%)}
+/* MODE-DRIVEN VISIBILITY (v71) — the bar carries the question,
+   so it exists only in Find It and Treasure Hunt. Hidden by
+   default (Explore is the starting mode, so first paint is
+   already correct); setMode() adds .needs-topbar to <html>
+   via __globeSetTopbarForMode for the two question modes and
+   removes it for Explore. Applies in browser tabs and in the
+   installed PWA alike — in the PWA, top:var(--topshift) above
+   keeps the shown bar below the iOS glass blur band. */
+.topbar,.topbar-bg{display:none}
+html.needs-topbar .topbar,html.needs-topbar .topbar-bg{display:block}
 .tline{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;position:relative;z-index:1}
 .tline1{min-height:24px;align-items:flex-start}
 /* The title's translateZ(0) is PERMANENT (v62): it keeps the
@@ -265,8 +297,13 @@ button{font:inherit;cursor:pointer}
    engines with weak text-stroke support. */
 .lab{position:absolute;transform:translate(-50%,-130%);background:transparent;color:#fff;font-size:11px;font-weight:800;letter-spacing:.05em;padding:2px 4px;white-space:nowrap;border:none;-webkit-text-stroke:1px #000;paint-order:stroke fill;text-shadow:-1px 0 0 #000,1px 0 0 #000,0 -1px 0 #000,0 1px 0 #000,-.75px -.75px 0 #000,.75px -.75px 0 #000,-.75px .75px 0 #000,.75px .75px 0 #000,-1px -.5px 0 #000,1px -.5px 0 #000,-1px .5px 0 #000,1px .5px 0 #000,-.5px -1px 0 #000,.5px -1px 0 #000,-.5px 1px 0 #000,.5px 1px 0 #000}
 .lab.small{font-size:10px;opacity:.9}
-.feedback{position:absolute;top:calc(64px + var(--topshift));left:50%;transform:translateX(-50%);background:#fff;color:#111827;font-weight:900;font-size:14px;padding:10px 14px;border-radius:999px;box-shadow:0 10px 24px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:.25s;max-width:92%;text-align:center;z-index:3}
-.feedback.show{opacity:1;top:calc(68px + var(--topshift))}
+/* Toast sits near the top in Explore (no message bar there);
+   in Find It / Treasure Hunt it drops below the question bar.
+   --topshift keeps it below the iOS glass band in the PWA. */
+.feedback{position:absolute;top:calc(16px + var(--topshift));left:50%;transform:translateX(-50%);background:#fff;color:#111827;font-weight:900;font-size:14px;padding:10px 14px;border-radius:999px;box-shadow:0 10px 24px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:.25s;max-width:92%;text-align:center;z-index:3}
+.feedback.show{opacity:1;top:calc(20px + var(--topshift))}
+html.needs-topbar .feedback{top:calc(64px + var(--topshift))}
+html.needs-topbar .feedback.show{top:calc(68px + var(--topshift))}
 .feedback.good{background:#dcfce7} .feedback.bad{background:#fee2e2}
 /* ATTRIBUTION — low-key, small, bottom-right of the stage; text is set from the active source's attribution (bundled NASA texture or the streaming provider) */
 .attrib{position:absolute;right:10px;bottom:8px;z-index:2;font-size:10px;line-height:1.3;color:rgba(255,255,255,.6);text-shadow:0 1px 3px rgba(0,0,0,.65);pointer-events:none;text-align:right;max-width:72%}
@@ -360,7 +397,7 @@ body.street-open .bottombar{position:relative;z-index:25}
 .detail b{font-size:14px} .detail p{margin:2px 0 0;color:var(--muted);font-size:13px;line-height:1.45}
 .detail button{flex-shrink:0}
 .viewhint{font-size:12.5px;color:var(--muted);margin:8px 2px 0;line-height:1.4}
-/* BUILD MARKER (v70) — tiny version + updated-date line at the
+/* BUILD MARKER (v71) — tiny version + updated-date line at the
    foot of the Info sheet, so a screenshot of Info shows exactly
    which build is running and when it was updated; that is how
    an installed PWA serving stale cached code is told apart
@@ -432,7 +469,9 @@ body.street-open .bottombar{position:relative;z-index:25}
 </head>
 <body>
 <div class="app">
-  <!-- TOP BAR: single line — question / title + treasure dots.
+  <!-- TOP MESSAGE BAR: single line — question + treasure dots.
+       Shown only in Find It / Treasure Hunt, hidden in Explore
+       (html.needs-topbar, set by __globeSetTopbarForMode).
        The masked backdrop (.topbar-bg) is a SIBLING of .topbar,
        never its child, so iOS Safari cannot flatten it together
        with the title text into one compositing layer. -->
@@ -556,7 +595,7 @@ body.street-open .bottombar{position:relative;z-index:25}
   </div>
   <h3>Install the app</h3>
   <p class="viewhint">On iPhone or iPad: open this page in Safari, tap the Share button, then tap “Add to Home Screen” — Globe Game then opens fullscreen like a regular app, with no browser bars. On Android or in Chrome, choose “Install app” or “Add to Home screen” from the browser menu instead.</p>
-  <p class="buildmark">Globe Game · build v70 · updated 2026-11-26</p>
+  <p class="buildmark">Globe Game · build v71 · updated 2026-12-12</p>
 </div>
 
 <!-- STREET VIEW — real street-level photos from Panoramax & KartaView -->
@@ -1404,6 +1443,9 @@ function clearAllPinsAndMarkers(){
 function setMode(m){
   clearAllPinsAndMarkers();
   mode=m;
+  // Top message bar: shown only in Find It / Treasure Hunt,
+  // hidden in Explore (v71 — see __globeSetTopbarForMode).
+  if(window.__globeSetTopbarForMode)window.__globeSetTopbarForMode(m);
   document.querySelectorAll('[data-mode-menu]').forEach(b=>b.classList.toggle('active',b.dataset.modeMenu===m));
   $('hintRow').classList.toggle('disabled',m==='explore');$('newRow').classList.toggle('disabled',m==='explore');
   $('dots').style.display=m==='treasure'?'flex':'none';
@@ -2973,6 +3015,9 @@ window.__startGlobeFallback=function(reason){
   function newTreas(){curTreas=FB_TREAS[Math.floor(Math.random()*FB_TREAS.length)];foundZones=[];$('pTitle').textContent=curTreas.q;renderDots();}
   function setMode(m){
     mode=m;pin=null;markers=[];
+    // Top message bar: shown only in Find It / Treasure Hunt,
+    // hidden in Explore (v71 — see __globeSetTopbarForMode).
+    if(window.__globeSetTopbarForMode)window.__globeSetTopbarForMode(m);
     document.querySelectorAll('[data-mode-menu]').forEach(function(b){b.classList.toggle('active',b.dataset.modeMenu===m);});
     var hr=$('hintRow'),nr=$('newRow');if(hr)hr.classList.toggle('disabled',m==='explore');if(nr)nr.classList.toggle('disabled',m==='explore');
     var d=$('dots');if(d)d.style.display=m==='treasure'?'flex':'none';
@@ -3029,6 +3074,9 @@ window.__startGlobeFallback=function(reason){
   window.addEventListener('resize',draw);
   // ---- go ----
   clampView();view.ppd=minPpd();
+  // Fallback always starts in Explore, so the top message bar
+  // starts hidden even if the failed 3D script had shown it.
+  if(window.__globeSetTopbarForMode)window.__globeSetTopbarForMode('explore');
   document.querySelectorAll('[data-mode-menu]').forEach(function(b){b.classList.toggle('active',b.dataset.modeMenu==='explore');});
   var cvw=document.querySelector('[data-view="continent"]');if(cvw)cvw.classList.add('active');
   imgs.satellite.onload=draw;imgs.map.onload=draw;
