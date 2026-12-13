@@ -44,7 +44,7 @@
 // the stage, and runs a watchdog — if the 3D globe has not booted
 // shortly after load, the 2D flat-map fallback (defined after the
 // main script) is started instead, so the game is always usable.
-window.__globeBuild='v71';
+window.__globeBuild='v72';
 window.__globeBooted=false;window.__globeFallbackActive=false;window.__globeBootStage='libs';window.__globeErrors=[];
 // PWA STANDALONE DETECTION (v69) — yes, an installed home-screen
 // app CAN be detected, two ways, and this page uses both:
@@ -56,18 +56,22 @@ window.__globeBooted=false;window.__globeFallbackActive=false;window.__globeBoot
 //      query alone was unreliable there on older iOS).
 // Either signal adds the .pwa class to <html> before first
 // paint; window.__globePwa says which world the page is in, so
-// standalone can take its own code paths. Its first job (v70,
-// corrected v71): iOS 26 blurs a ~107pt Liquid Glass band
-// across the top of standalone web apps and offers no opt-out,
-// so top-anchored UI shifts below the band via --topshift in
-// the stylesheet. v70 hid the top banner (.topbar +
-// .topbar-bg) in standalone altogether — which also hid the
-// Find It / Treasure Hunt question, making those modes
-// unplayable as an installed app. Since v71 the banner is
-// mode-driven instead (see __globeSetTopbarForMode below):
-// shown — below the band, via --topshift — only in the modes
-// that need it (Find It, Treasure Hunt), and hidden in Explore
-// in standalone and browser tabs alike.
+// standalone can take its own code paths. Its job is the top
+// alignment: with black-translucent + viewport-fit=cover the
+// installed app draws under the status bar, and iOS lays a
+// blur band over roughly the first 40px below it, so in
+// standalone --topshift (stylesheet) becomes the top
+// safe-area inset + 40px and top-anchored UI sits just
+// below that band, near the top and sharp. (v69-v71 used
+// inset + 64px with a 118px floor — ~123px on a Dynamic
+// Island phone — which left the question bar floating well
+// below the top with a strip of globe above it; v72 cuts
+// the clearance to the ~40px the band actually needs and
+// extends the bar's backdrop to the physical top edge, see
+// .topbar-fill, so the header is anchored to the top.) The banner itself
+// is mode-driven (see __globeSetTopbarForMode below): shown
+// only in the modes that need it (Find It, Treasure Hunt),
+// and hidden in Explore in standalone and browser tabs alike.
 window.__globePwa=false;
 try{
   var _mq=window.matchMedia('(display-mode: standalone)'),_fmq=window.matchMedia('(display-mode: fullscreen)');
@@ -141,24 +145,24 @@ window.__globeWatchdog=setTimeout(function(){
   --accent:#0f766e; --accent2:#d97706; --gold:#f59e0b; --good:#15803d; --bad:#dc2626;
   --chip:#eef4ee; --shadow:0 10px 30px rgba(20,40,25,.14);
   --hud:#0f1f2e; --hud-rgb:15,31,46;
-  /* PWA TOP SHIFT (v69; banner mode-driven since v71) — 0 in
-     a browser tab. In standalone (installed home-screen app)
-     it becomes the depth of the iOS 26 Liquid Glass blur band,
-     and every top-anchored element (the top message bar when
-     a question mode shows it, feedback toast, the
-     context-lost banner, Street View's card / close / compass)
-     adds it to its top offset, so no text or control ever
-     sits inside the band. The band is a gradient measured at ~107pt
-     deep on a 16 Pro Max — roughly 45pt past the safe-area
-     inset — so the shift is the safe-area inset + 64px with a
-     118px floor: on that phone 59 + 64 = 123px, on notch
-     phones the 118px floor governs. The strip above the bar
-     shows the globe itself, which the glass can blur harmlessly
-     — it carries no text. Set from two places that must agree:
-     the display-mode media query below (pure CSS, applies at
+  /* PWA TOP SHIFT (v69; top-aligned since v72) — 0 in a
+     browser tab, where the top message bar hugs the very top
+     of the viewport. In standalone (installed home-screen
+     app) the viewport extends under the translucent status
+     bar and iOS blurs roughly the first 40px below it, so
+     the shift becomes the top safe-area inset + 40px: every
+     top-anchored element (the top message bar when a
+     question mode shows it, feedback toast, the context-lost
+     banner, Street View's card / close / compass) adds it to
+     its top offset and lands just below the blur band —
+     near the top, never under the clock, and sharp, with no
+     floating gap (the bar's backdrop fills the strip above
+     it, see .topbar-fill). On a device with no top inset
+     (Android, desktop standalone) it is just the 40px. Set from two places that must agree: the
+     display-mode media query below (pure CSS, applies at
      first paint) and the html.pwa class (set by the boot
-     guard's JS detection, which also covers iOS versions where
-     the media query does not fire in standalone). */
+     guard's JS detection, which also covers iOS versions
+     where the media query does not fire in standalone). */
   --topshift:0px;
 }
 @media (prefers-color-scheme: dark){
@@ -170,26 +174,30 @@ html{overscroll-behavior:none}
    browser chrome: the app owns the full viewport (viewport-fit=
    cover is already set, and the bars already pad themselves with
    env(safe-area-inset-*)), and no pull-to-refresh or scroll
-   chaining may move the shell. v69: standalone also raises
-   --topshift so the top-anchored UI clears the iOS 26 Liquid
-   Glass blur band (see the --topshift note in :root); the
-   html.pwa rule right after repeats the same value for the
-   JS-detected path. In a browser tab neither applies and the
-   layout is exactly as before. */
+   chaining may move the shell. Standalone also raises
+   --topshift to the top safe-area inset + 40px so the
+   top-anchored UI sits just below the iOS blur band (see the
+   --topshift note in :root); the html.pwa rule right after
+   repeats the same value for the JS-detected path. In a
+   browser tab neither applies and the layout is exactly as
+   before. */
 @media (display-mode: standalone){
-  :root{--topshift:max(118px, calc(env(safe-area-inset-top, 0px) + 64px))}
+  :root{--topshift:calc(env(safe-area-inset-top, 0px) + 40px)}
   body{overscroll-behavior:none}
   .app{height:100dvh}
   /* The top message bar is NOT hidden here (v70 hid it, which
-     hid the Find It / Treasure Hunt question too). Since v71
-     its visibility is mode-driven — see the .needs-topbar
-     rules by .topbar below — and when a question mode shows
-     it, its top:var(--topshift) puts it below the glass band,
-     so the question is never blurred. In Explore it is hidden
-     and the globe fills the top of the screen, where the band
-     can blur globe imagery harmlessly. */
+     hid the Find It / Treasure Hunt question too). Its
+     visibility is mode-driven — see the .needs-topbar rules
+     by .topbar below — and when a question mode shows it,
+     its top:var(--topshift) places it just below the blur
+     band under the status bar, with .topbar-fill extending
+     its backdrop to the physical top edge so it reads as a
+     header anchored to the top, not a band floating over
+     the globe. In
+     Explore it is hidden and the globe fills the top of the
+     screen, under the status bar. */
 }
-html.pwa{--topshift:max(118px, calc(env(safe-area-inset-top, 0px) + 64px))}
+html.pwa{--topshift:calc(env(safe-area-inset-top, 0px) + 40px)}
 body{margin:0;font-family:ui-rounded, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;background:var(--hud);color:var(--ink);overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 button{font:inherit;cursor:pointer}
 .app{height:100dvh;display:flex;flex-direction:column;position:relative}
@@ -255,6 +263,21 @@ button{font:inherit;cursor:pointer}
    a permanent translateZ(0) (see .tline1 h1 below) so it always
    lives in its own full-resolution layer, and the re-raster
    re-runs on later beats after boot (see __globeRerasterTitle). */
+/* TOP FILL (v72) — in the installed PWA the bar's text sits
+   at top:var(--topshift), i.e. just below the ~40px blur
+   band under the status bar, which would leave the strip
+   above it showing the stage gradient: a lighter strip over
+   a darker bar, so the bar still read as floating. This
+   background-only sibling fills exactly that strip (height
+   = --topshift, so 0 in a browser tab) with the same solid
+   --hud as .topbar-bg, anchoring the whole header to the
+   physical top edge; the clock / Dynamic Island sit on the
+   same colour as the bar. Like .topbar-bg it holds no text
+   and is never an ancestor of the title, so no glyph is
+   masked or flattened with it. Shown only with the bar
+   (Find It / Treasure Hunt); in Explore the globe still
+   fills the top of the screen. */
+.topbar-fill{position:absolute;top:0;left:0;right:0;height:var(--topshift);z-index:4;background:rgb(var(--hud-rgb));pointer-events:none}
 .topbar{position:absolute;top:var(--topshift);left:0;right:0;z-index:5;color:#fff;padding:0 16px 16px;pointer-events:none;isolation:isolate}
 .topbar-bg{position:absolute;top:var(--topshift);left:0;right:0;height:40px;z-index:4;background:rgb(var(--hud-rgb));pointer-events:none;-webkit-mask-image:radial-gradient(ellipse 125% 212% at 50% 260%, transparent 85.4%, #000 100%);mask-image:radial-gradient(ellipse 125% 212% at 50% 260%, transparent 85.4%, #000 100%)}
 /* MODE-DRIVEN VISIBILITY (v71) — the bar carries the question,
@@ -264,9 +287,11 @@ button{font:inherit;cursor:pointer}
    via __globeSetTopbarForMode for the two question modes and
    removes it for Explore. Applies in browser tabs and in the
    installed PWA alike — in the PWA, top:var(--topshift) above
-   keeps the shown bar below the iOS glass blur band. */
-.topbar,.topbar-bg{display:none}
-html.needs-topbar .topbar,html.needs-topbar .topbar-bg{display:block}
+   places the shown bar just below the blur band under the
+   status bar and .topbar-fill anchors its backdrop to the
+   top edge. */
+.topbar,.topbar-bg,.topbar-fill{display:none}
+html.needs-topbar .topbar,html.needs-topbar .topbar-bg,html.needs-topbar .topbar-fill{display:block}
 .tline{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;position:relative;z-index:1}
 .tline1{min-height:24px;align-items:flex-start}
 /* The title's translateZ(0) is PERMANENT (v62): it keeps the
@@ -299,7 +324,7 @@ html.needs-topbar .topbar,html.needs-topbar .topbar-bg{display:block}
 .lab.small{font-size:10px;opacity:.9}
 /* Toast sits near the top in Explore (no message bar there);
    in Find It / Treasure Hunt it drops below the question bar.
-   --topshift keeps it below the iOS glass band in the PWA. */
+   --topshift keeps it below the blur band in the PWA. */
 .feedback{position:absolute;top:calc(16px + var(--topshift));left:50%;transform:translateX(-50%);background:#fff;color:#111827;font-weight:900;font-size:14px;padding:10px 14px;border-radius:999px;box-shadow:0 10px 24px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:.25s;max-width:92%;text-align:center;z-index:3}
 .feedback.show{opacity:1;top:calc(20px + var(--topshift))}
 html.needs-topbar .feedback{top:calc(64px + var(--topshift))}
@@ -397,7 +422,7 @@ body.street-open .bottombar{position:relative;z-index:25}
 .detail b{font-size:14px} .detail p{margin:2px 0 0;color:var(--muted);font-size:13px;line-height:1.45}
 .detail button{flex-shrink:0}
 .viewhint{font-size:12.5px;color:var(--muted);margin:8px 2px 0;line-height:1.4}
-/* BUILD MARKER (v71) — tiny version + updated-date line at the
+/* BUILD MARKER (v72) — tiny version + updated-date line at the
    foot of the Info sheet, so a screenshot of Info shows exactly
    which build is running and when it was updated; that is how
    an installed PWA serving stale cached code is told apart
@@ -472,9 +497,12 @@ body.street-open .bottombar{position:relative;z-index:25}
   <!-- TOP MESSAGE BAR: single line — question + treasure dots.
        Shown only in Find It / Treasure Hunt, hidden in Explore
        (html.needs-topbar, set by __globeSetTopbarForMode).
-       The masked backdrop (.topbar-bg) is a SIBLING of .topbar,
-       never its child, so iOS Safari cannot flatten it together
+       The masked backdrop (.topbar-bg) and the safe-area fill
+       (.topbar-fill, which anchors the header to the top edge
+       in the installed PWA) are SIBLINGS of .topbar, never its
+       children, so iOS Safari cannot flatten them together
        with the title text into one compositing layer. -->
+  <div class="topbar-fill" aria-hidden="true"></div>
   <div class="topbar-bg" aria-hidden="true"></div>
   <div class="topbar">
     <div class="tline tline1">
@@ -595,7 +623,7 @@ body.street-open .bottombar{position:relative;z-index:25}
   </div>
   <h3>Install the app</h3>
   <p class="viewhint">On iPhone or iPad: open this page in Safari, tap the Share button, then tap “Add to Home Screen” — Globe Game then opens fullscreen like a regular app, with no browser bars. On Android or in Chrome, choose “Install app” or “Add to Home screen” from the browser menu instead.</p>
-  <p class="buildmark">Globe Game · build v71 · updated 2026-12-12</p>
+  <p class="buildmark">Globe Game · build v72 · updated 2026-12-12</p>
 </div>
 
 <!-- STREET VIEW — real street-level photos from Panoramax & KartaView -->
